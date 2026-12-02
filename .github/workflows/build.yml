@@ -1,1 +1,63 @@
+name: Compilar APK
 
+# Roda sempre que você sobe/atualiza o arquivo projeto-app.zip na raiz do repositório,
+# ou manualmente em Actions > Compilar APK > Run workflow.
+on:
+  push:
+    paths:
+      - "projeto-app.zip"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extrair o projeto
+        run: |
+          rm -rf projeto
+          mkdir projeto
+          unzip -q projeto-app.zip -d projeto
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Compilar (release)
+        working-directory: projeto
+        run: gradle :app:assembleRelease --no-daemon --stacktrace -PupdateRepo=${{ github.repository }}
+
+      - name: Ler a versão
+        id: ver
+        working-directory: projeto
+        run: |
+          V=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          echo "v=$V" >> "$GITHUB_OUTPUT"
+          cp app/build/outputs/apk/release/app-release.apk "../app-$V.apk"
+
+      - name: Guardar o APK (aba Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ steps.ver.outputs.v }}
+          path: app-${{ steps.ver.outputs.v }}.apk
+
+      - name: Publicar na aba Releases (usado pelo botão "Buscar atualização")
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="v${{ steps.ver.outputs.v }}"
+          FILE="app-${{ steps.ver.outputs.v }}.apk"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" --title "$TAG" --notes "Versão ${{ steps.ver.outputs.v }}"
+          fi
