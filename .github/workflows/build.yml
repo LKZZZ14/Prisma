@@ -34,13 +34,13 @@ jobs:
 
       - name: Compilar (release)
         working-directory: projeto
-        run: gradle :app:assembleRelease --no-daemon --stacktrace -PupdateRepo=${{ github.repository }}
+        run: gradle :app:assembleRelease --no-daemon --stacktrace -PupdateRepo=${{ github.repository }} -PappVersion=0.1.${{ github.run_number }} -PappCode=${{ github.run_number }}
 
       - name: Ler a versão
         id: ver
         working-directory: projeto
         run: |
-          V=$(grep -m1 'versionName' app/build.gradle.kts | sed -E 's/.*"([^"]+)".*/\1/')
+          V=0.1.${{ github.run_number }}
           echo "v=$V" >> "$GITHUB_OUTPUT"
           cp app/build/outputs/apk/release/app-release.apk "../app-$V.apk"
 
