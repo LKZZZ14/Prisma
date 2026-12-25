@@ -53,11 +53,13 @@ jobs:
       - name: Publicar na aba Releases (usado pelo botão "Buscar atualização")
         env:
           GH_TOKEN: ${{ github.token }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
         run: |
           TAG="v${{ steps.ver.outputs.v }}"
           FILE="app-${{ steps.ver.outputs.v }}.apk"
+          NOTES="$(printf 'Versão %s\n\n**O que mudou**\n\n%s\n' "${{ steps.ver.outputs.v }}" "$COMMIT_MSG")"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$FILE" --clobber
           else
-            gh release create "$TAG" "$FILE" --title "$TAG" --notes "Versão ${{ steps.ver.outputs.v }}"
+            gh release create "$TAG" "$FILE" --title "$TAG" --notes "$NOTES"
           fi
